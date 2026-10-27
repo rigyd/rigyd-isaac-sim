@@ -8,6 +8,7 @@ import asyncio
 import functools
 import os
 import tempfile
+import time
 from typing import Awaitable, Callable, Optional
 
 import omni.ui as ui
@@ -16,7 +17,7 @@ import omni.kit.async_engine
 from . import settings, loader
 from .api_client import RigydClient, RigydError
 
-_POLL_INTERVAL_S = 2.0
+_POLL_INTERVAL_S = 3.0
 _POLL_TIMEOUT_S = 20 * 60  # 20 minutes
 _TERMINAL = ("completed", "failed")
 MAX_IMAGES = 4
@@ -28,6 +29,8 @@ class RigydWindow(ui.Window):
         self._busy = False
         self._key_model = ui.SimpleStringModel(settings.get_api_key())
         self._prompt_model = ui.SimpleStringModel("")
+        self._image_prompt_model = ui.SimpleStringModel("")
+        self._robot_task_model = ui.SimpleStringModel("")
         self._file_model = ui.SimpleStringModel("")
         self._tris_model = ui.SimpleStringModel("")
         self._image_paths: list = []
@@ -61,15 +64,23 @@ class RigydWindow(ui.Window):
                         ui.Button("Test connection",
                                   clicked_fn=lambda: self._run(self._test_connection()))
 
-            with ui.CollapsableFrame("Text to SimReady (2 credits)", collapsed=False):
+            ui.Label("Robotic task for text / image generation:", height=20)
+            ui.StringField(self._robot_task_model, height=24,
+                           placeholder="e.g. grasp and place the object")
+            ui.Label("Generation cost depends on the asset; see Rigyd pricing.",
+                     word_wrap=True, style={"color": 0xFF9AA0A6})
+
+            with ui.CollapsableFrame("Text to SimReady", collapsed=False):
                 with ui.VStack(spacing=4):
                     ui.StringField(self._prompt_model, height=24,
                                    placeholder="e.g. a wooden dining chair")
                     ui.Button("Generate & load",
                               clicked_fn=lambda: self._run(self._generate_prompt()), height=28)
 
-            with ui.CollapsableFrame("Images to SimReady (3 credits)", collapsed=True):
+            with ui.CollapsableFrame("Images to SimReady", collapsed=True):
                 with ui.VStack(spacing=4):
+                    ui.StringField(self._image_prompt_model, height=24,
+                                   placeholder="Describe the object in the images")
                     ui.Label("1 image (single view) or 4 images (front, right, "
                              "back, left).", word_wrap=True,
                              style={"color": 0xFF9AA0A6})
@@ -82,7 +93,7 @@ class RigydWindow(ui.Window):
                     ui.Button("Generate & load",
                               clicked_fn=lambda: self._run(self._generate_images()), height=28)
 
-            with ui.CollapsableFrame("3D file to SimReady (1 credit)", collapsed=True):
+            with ui.CollapsableFrame("3D file to SimReady", collapsed=True):
                 with ui.VStack(spacing=4):
                     with ui.HStack(spacing=6, height=24):
                         ui.StringField(self._file_model,
@@ -273,10 +284,17 @@ class RigydWindow(ui.Window):
         if not prompt:
             self._set_status("Enter a prompt first.")
             return
+        robot_task = self._robot_task_model.get_value_as_string().strip()
+        if not robot_task:
+            self._set_status("Enter the robotic task first.")
+            return
+        if len(prompt) > 2000 or len(robot_task) > 2000:
+            self._set_status("Description and robotic task must be 2000 characters or less.")
+            return
         client = self._client()
         self._set_status("Submitting prompt...")
-        job = await self._call(client.generate_from_prompt, prompt)
-        await self._track_and_load(client, job, label=prompt[:40])
+        composition = await self._call(client.generate_from_prompt, prompt, robot_task)
+        await self._track_composition_and_load(client, composition, label=prompt[:40])
 
     async def _import_file(self):
         path = self._file_model.get_value_as_string().strip()
@@ -300,13 +318,48 @@ class RigydWindow(ui.Window):
                 f"Provide exactly 1 image, or {MAX_IMAGES} (front, right, back, left)."
             )
             return
+        prompt = self._image_prompt_model.get_value_as_string().strip()
+        robot_task = self._robot_task_model.get_value_as_string().strip()
+        if not prompt or not robot_task:
+            self._set_status("Enter the image description and robotic task first.")
+            return
+        if len(prompt) > 2000 or len(robot_task) > 2000:
+            self._set_status("Description and robotic task must be 2000 characters or less.")
+            return
         client = self._client()
         self._set_status(f"Uploading {n} image(s)...")
-        job = await self._call(client.generate_from_images, list(self._image_paths))
+        composition = await self._call(
+            client.generate_from_images, list(self._image_paths), prompt, robot_task
+        )
         label = os.path.splitext(os.path.basename(self._image_paths[0]))[0]
-        await self._track_and_load(client, job, label=label)
+        await self._track_composition_and_load(client, composition, label=label)
 
     # -- poll + load -------------------------------------------------------
+    async def _track_composition_and_load(self, client: RigydClient, composition: dict, label: str):
+        composition_id = composition.get("id")
+        if not composition_id:
+            raise RigydError(f"Generation returned no composition ID: {composition}")
+        deadline = time.monotonic() + _POLL_TIMEOUT_S
+        while time.monotonic() < deadline:
+            workflow = composition.get("workflow") or {}
+            status = workflow.get("status")
+            if status in ("failed", "cancelled"):
+                raise RigydError(workflow.get("error") or f"Generation {status}.")
+            job_id = composition.get("conversion_job_id")
+            if job_id:
+                await self._track_and_load(
+                    client, {"id": job_id, "composition_id": composition_id}, label
+                )
+                return
+            if status in ("ready", "completed"):
+                raise RigydError("Generation finished without an automatic SimReady conversion.")
+            progress = workflow.get("progress") or 0
+            self._set_progress(0.45 * (float(progress) / 100.0))
+            self._set_status(f"Generating - {workflow.get('stage') or status} - {progress}%")
+            await asyncio.sleep(_POLL_INTERVAL_S)
+            composition = await self._call(client.get_composition, composition_id)
+        raise RigydError("Timed out waiting for generation after 20 minutes.")
+
     async def _track_and_load(self, client: RigydClient, job: dict, label: str):
         job_id = job.get("id")
         if not job_id:
@@ -314,7 +367,7 @@ class RigydWindow(ui.Window):
             return
         self._set_status(f"Queued (job {job_id})...")
 
-        final = await self._poll(client, job_id)
+        final = await self._poll(client, job_id, generated=bool(job.get("composition_id")))
         status = final.get("status")
         if status != "completed":
             self._set_status(f"Job {status}: {final.get('error') or 'no result'}")
@@ -330,20 +383,19 @@ class RigydWindow(ui.Window):
         self._set_status(f"Loaded at {prim_path}")
         await self._refresh_account()  # a credit was spent — refresh the balance
 
-    async def _poll(self, client: RigydClient, job_id: str) -> dict:
-        elapsed = 0.0
+    async def _poll(self, client: RigydClient, job_id: str, generated: bool = False) -> dict:
+        deadline = time.monotonic() + _POLL_TIMEOUT_S
         last = {}
-        while elapsed < _POLL_TIMEOUT_S:
+        while time.monotonic() < deadline:
             last = await self._call(client.get_job, job_id)
             status = last.get("status", "")
             progress = last.get("progress") or 0
             stage = last.get("stage") or status
             # Reserve the last 10% for download/load.
-            self._set_progress(0.9 * (float(progress) / 100.0))
+            self._set_progress((0.45 if generated else 0.0) +
+                               (0.45 if generated else 0.9) * (float(progress) / 100.0))
             self._set_status(f"{status} - {stage} - {progress}%")
             if status in _TERMINAL:
                 return last
             await asyncio.sleep(_POLL_INTERVAL_S)
-            elapsed += _POLL_INTERVAL_S
-        last["status"] = last.get("status") or "timeout"
-        return last
+        raise RigydError("Timed out waiting for conversion after 20 minutes.")

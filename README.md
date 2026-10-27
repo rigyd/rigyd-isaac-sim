@@ -23,11 +23,19 @@ asset and reference it straight onto your stage — no manual download/drag.
 
 | Flow | Input | Cost |
 |------|-------|------|
-| Text → SimReady | a prompt | 2 credits |
-| 3D file → SimReady | `.glb/.gltf/.fbx/.obj/.stl/.ply/.usd*` (+ optional target triangle count) | 1 credit |
-| Image → SimReady | 1–4 images *(M3)* | 3 credits |
+| Text → SimReady | an object description + robotic task | Query API pricing |
+| 3D file → SimReady | `.glb/.gltf/.fbx/.obj/.stl/.ply/.usd*` (+ optional target triangle count) | Query API pricing |
+| Image → SimReady | 1 or 4 images + object description + robotic task | Query API pricing |
 
-The panel submits the job to `api.rigyd.com`, polls to completion, downloads the
+For text and images, enter the robotic task above the generation controls
+(e.g. "grasp and place the object"). For images, also describe the object and
+provide one image or four views ordered front, right, back, left. The current
+API plans a rigid or articulated asset and selects its generation method
+automatically. Prototype generation is paid; its SimReady conversion is free.
+
+The panel submits generation to `POST /api/compositions/generate` with
+`auto_submit: true`, polls the composition, then tracks its linked conversion
+job. 3D files continue to use `POST /api/conversions`. It downloads the
 self-contained `format=usd` result ZIP, unzips it, and references the `.usd`
 under `/World`. Press **Play** to simulate.
 
@@ -47,9 +55,28 @@ exts/rigyd.simready/
 
 ## Status
 
-**v1.0.0** — validated end-to-end on NVIDIA Isaac Sim (textures + SimReady
-physics intact). All three input flows (Text / Images / 3D file) are
-implemented. See `PLAN.md` for the roadmap.
+**v1.1.0** — text and image generation migrated to the current Asset Composer
+API. Versions 1.0.x call the retired `/api/conversions/generate` endpoint and
+receive HTTP 405. Reload the extension after installing this update.
+
+## Verification
+
+Run `python3 -m unittest discover -s tests -v` for local HTTP workflow and USD
+package regression tests (no Isaac Sim or API key required). Stage insertion is
+stubbed in these tests; use Isaac Sim's Python for the actual stage check.
+
+With `RIGYD_API_KEY` configured, exercise a real image generation:
+
+```bash
+python3 scripts/smoke_test.py --images /path/to/chair.png \
+  --prompt "a wooden chair" --task "move the chair"
+```
+
+This starts a paid generation. To verify the resulting asset in Isaac Sim:
+
+```bash
+./python.sh /path/to/rigyd-isaac-sim/scripts/isaac_test.py --usd /path/to/chair.usd
+```
 
 ## License
 

@@ -10,7 +10,9 @@ Run it with Isaac Sim's bundled Python, NOT system python:
     # Isaac Sim 4.x / 5.x install dir:
     ./python.sh /path/to/scripts/isaac_test.py --usd /tmp/.../wooden_chair.usd
     # or full pipeline (needs RIGYD_API_KEY):
-    ./python.sh /path/to/scripts/isaac_test.py --prompt "a wooden dining chair"
+    ./python.sh /path/to/scripts/isaac_test.py --prompt "a wooden dining chair" --task "move the chair"
+    # image generation + stage check:
+    #   ... --images chair.png --prompt "a wooden chair" --task "move the chair"
     # optionally write the composed stage out to inspect later:
     #   ... --save /tmp/rigyd_stage.usd
 """
@@ -18,6 +20,7 @@ Run it with Isaac Sim's bundled Python, NOT system python:
 import argparse
 import os
 import sys
+import tempfile
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(_HERE, "..", "exts", "rigyd.simready"))
@@ -49,8 +52,24 @@ def _resolve_usd(args) -> str:
     client = RigydClient(base, key)
     job = (
         client.create_from_file(args.file, args.tris)
-        if args.file else client.generate_from_prompt(args.prompt)
+        if args.file else (
+            client.generate_from_images(args.images, args.prompt, args.task)
+            if args.images else client.generate_from_prompt(args.prompt, args.task)
+        )
     )
+    if not args.file:
+        deadline = time.monotonic() + 20 * 60
+        composition = job
+        while not composition.get("conversion_job_id"):
+            workflow = composition.get("workflow") or {}
+            print(f"  {workflow.get('status')} · {workflow.get('stage')} · {workflow.get('progress')}%")
+            if workflow.get("status") in ("failed", "cancelled", "ready", "completed"):
+                raise SystemExit(workflow.get("error") or "Generation ended without a conversion.")
+            if time.monotonic() >= deadline:
+                raise SystemExit("Timed out waiting for generation.")
+            time.sleep(3)
+            composition = client.get_composition(composition["id"])
+        job = {"id": composition["conversion_job_id"]}
     job_id = job["id"]
     print(f"Job {job_id} created; polling…")
     while True:
@@ -61,7 +80,7 @@ def _resolve_usd(args) -> str:
         time.sleep(3)
     if j.get("status") != "completed":
         raise SystemExit(f"Job failed: {j.get('error')}")
-    zip_path = os.path.join("/tmp", f"rigyd_{job_id}.zip")
+    zip_path = os.path.join(tempfile.gettempdir(), f"rigyd_{job_id}.zip")
     client.download_result(job_id, zip_path, "usd")
     return loader.unzip_result(zip_path, job_id)
 
@@ -70,6 +89,8 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--usd", help="local .usd to load (skips the API call)")
     ap.add_argument("--prompt", help="run the text pipeline first")
+    ap.add_argument("--task", help="robotic task; required with --prompt")
+    ap.add_argument("--images", nargs="+", help="1 or 4 ordered images; requires --prompt and --task")
     ap.add_argument("--file", help="run the 3D-file pipeline first")
     ap.add_argument("--tris", type=int, default=None)
     ap.add_argument("--save", help="write the composed stage to this path")
@@ -78,6 +99,10 @@ def main() -> int:
     args = ap.parse_args()
     if not (args.usd or args.prompt or args.file):
         raise SystemExit("Pass --usd, --prompt, or --file.")
+    if args.prompt and not args.task and not (args.usd or args.file):
+        ap.error("--prompt requires --task.")
+    if args.images and (not args.prompt or not args.task or args.usd or args.file):
+        ap.error("--images requires --prompt and --task, without --usd or --file.")
 
     app = _boot_headless()
     try:
@@ -101,6 +126,7 @@ def main() -> int:
         # Count gprims (meshes) to confirm geometry actually came through.
         from pxr import UsdGeom
         meshes = [p for p in stage.Traverse() if p.IsA(UsdGeom.Mesh)]
+        assert meshes, "reference composed without any meshes"
         print(f"PASS — prim {prim_path}, {len(descendants)} direct children, "
               f"{len(meshes)} mesh(es) in stage")
 
