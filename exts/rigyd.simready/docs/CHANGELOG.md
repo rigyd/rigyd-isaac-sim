@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.0] - 2026-10-27
+- Fix HTTP 405 for text/image generation by migrating from the retired
+  `/conversions/generate` endpoint to `/compositions/generate`.
+- Add required object-description and robotic-task inputs; enable automatic
+  SimReady submission and follow the composition's linked conversion job.
+- Preserve single-image and ordered four-view uploads and the existing
+  3D-file conversion and USD package loading flow.
+- Remove outdated fixed credit labels; report generation/conversion timeouts.
+- Add local HTTP, workflow, and USD package regression tests and update smoke
+  tests for the current API.
+
 ## [1.0.1] - 2026-06-08
 - Re-release on a fresh tag to trigger the Community Registry crawler. Rolls up
   the post-1.0.0 polish: client usage-attribution headers and ASCII-only labels

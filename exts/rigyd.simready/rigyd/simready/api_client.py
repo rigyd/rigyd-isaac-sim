@@ -7,7 +7,8 @@ which dispatches through ``asyncio``'s default executor.
 
 API surface (verified against api.rigyd.com/src/api/conversion-job):
   POST /conversions                 multipart `file`            -> 202 {data}
-  POST /conversions/generate        json {prompt} | multipart images -> 202 {data}
+  POST /compositions/generate       prompt + robot_task + optional images -> 202 {data}
+  GET  /compositions/:id            -> {data: {workflow, conversion_job_id, ...}}
   GET  /conversions/:id             -> {data: {status, progress, stage, output, ...}}
   GET  /conversions/:id/result?format=usd  -> application/zip (Bearer-gated)
   POST /conversions/:id/simulate    -> 202 {data}
@@ -28,7 +29,7 @@ _TERMINAL_FAIL = "failed"
 # Identifies traffic from this extension so the API can attribute usage
 # (vs. terminal/other clients). Bump CLIENT_VERSION with the extension version.
 CLIENT_NAME = "rigyd-isaac-sim"
-CLIENT_VERSION = "1.0.0"
+CLIENT_VERSION = "1.1.0"
 CLIENT_TAG = "isaac-sim"
 
 
@@ -163,16 +164,27 @@ class RigydClient:
         body, ctype = _encode_multipart(fields, files)
         return self._request("POST", "/conversions", body=body, content_type=ctype).get("data", {})
 
-    def generate_from_prompt(self, prompt: str) -> Dict[str, Any]:
-        return self._post_json("/conversions/generate", {"prompt": prompt}).get("data", {})
+    def generate_from_prompt(self, prompt: str, robot_task: str) -> Dict[str, Any]:
+        return self._post_json("/compositions/generate", {
+            "prompt": prompt, "robot_task": robot_task, "auto_submit": True,
+        }).get("data", {})
 
-    def generate_from_images(self, image_paths: List[str]) -> Dict[str, Any]:
+    def generate_from_images(
+        self, image_paths: List[str], prompt: str, robot_task: str
+    ) -> Dict[str, Any]:
+        if len(image_paths) not in (1, 4):
+            raise RigydError("Provide exactly 1 image, or 4 (front, right, back, left).")
         files = []
         for p in image_paths:
             with open(p, "rb") as fh:
-                files.append(("images", os.path.basename(p), fh.read(), _mime_for(p)))
-        body, ctype = _encode_multipart({}, files)
-        return self._request("POST", "/conversions/generate", body=body, content_type=ctype).get("data", {})
+                files.append(("images[]", os.path.basename(p), fh.read(), _mime_for(p)))
+        body, ctype = _encode_multipart({
+            "prompt": prompt, "robot_task": robot_task, "auto_submit": "true",
+        }, files)
+        return self._request("POST", "/compositions/generate", body=body, content_type=ctype).get("data", {})
+
+    def get_composition(self, composition_id: str) -> Dict[str, Any]:
+        return self._request("GET", f"/compositions/{composition_id}").get("data", {})
 
     def get_job(self, job_id: str) -> Dict[str, Any]:
         return self._request("GET", f"/conversions/{job_id}").get("data", {})
