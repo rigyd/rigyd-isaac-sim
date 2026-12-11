@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.1.1] - 2026-12-11
+- Extension metadata: the repository link now points at
+  github.com/rigyd/rigyd-isaac-sim. No behaviour change from 1.1.0.
+
 ## [1.1.0] - 2026-10-27
 - Fix HTTP 405 for text/image generation by migrating from the retired
   `/conversions/generate` endpoint to `/compositions/generate`.

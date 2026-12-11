@@ -55,6 +55,9 @@ exts/rigyd.simready/
 
 ## Status
 
+**v1.1.1** — repository link in the extension metadata points at the rigyd
+org; same behaviour as v1.1.0.
+
 **v1.1.0** — text and image generation migrated to the current Asset Composer
 API. Versions 1.0.x call the retired `/api/conversions/generate` endpoint and
 receive HTTP 405. Reload the extension after installing this update.
