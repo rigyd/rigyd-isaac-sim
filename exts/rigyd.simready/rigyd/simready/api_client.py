@@ -29,7 +29,7 @@ _TERMINAL_FAIL = "failed"
 # Identifies traffic from this extension so the API can attribute usage
 # (vs. terminal/other clients). Bump CLIENT_VERSION with the extension version.
 CLIENT_NAME = "rigyd-isaac-sim"
-CLIENT_VERSION = "1.1.0"
+CLIENT_VERSION = "1.1.1"
 CLIENT_TAG = "isaac-sim"
 
 
