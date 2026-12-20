@@ -10,7 +10,7 @@ Usage:
     export RIGYD_API_KEY=rgyd_live_xxx
     python scripts/smoke_test.py --prompt "a wooden dining chair" --task "sit on the chair"
     python scripts/smoke_test.py --images chair.png --prompt "a wooden chair" --task "move the chair"
-    python scripts/smoke_test.py --file /path/to/model.glb [--tris 50000]
+    python scripts/smoke_test.py --file /path/to/model.glb
     # optional: override the base URL (e.g. a staging API)
     #   export RIGYD_BASE_URL=https://api.rigyd.com/api
 """
@@ -36,7 +36,6 @@ def main() -> int:
     inputs.add_argument("--prompt", help="object description for generation")
     ap.add_argument("--images", nargs="+", help="1 or 4 ordered reference images; requires --prompt")
     ap.add_argument("--task", help="robotic task for generation")
-    ap.add_argument("--tris", type=int, default=None, help="target triangle count")
     args = ap.parse_args()
     if args.images and args.file:
         ap.error("--images requires --prompt, not --file.")
@@ -55,7 +54,7 @@ def main() -> int:
         print(f"Pricing: {client.pricing()}")
         if args.file:
             print(f"Uploading {args.file} …")
-            job = client.create_from_file(args.file, args.tris)
+            job = client.create_from_file(args.file)
         else:
             print(f"Generating: {args.prompt!r} …")
             composition = (

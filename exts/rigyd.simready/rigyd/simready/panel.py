@@ -32,7 +32,6 @@ class RigydWindow(ui.Window):
         self._image_prompt_model = ui.SimpleStringModel("")
         self._robot_task_model = ui.SimpleStringModel("")
         self._file_model = ui.SimpleStringModel("")
-        self._tris_model = ui.SimpleStringModel("")
         self._image_paths: list = []
         # Widgets assigned in _build(); referenced from async callbacks.
         self._account_label = None
@@ -99,9 +98,6 @@ class RigydWindow(ui.Window):
                         ui.StringField(self._file_model,
                                        placeholder=".glb/.gltf/.fbx/.obj/.stl/.ply/.usd*")
                         ui.Button("Browse...", width=80, clicked_fn=self._on_browse)
-                    with ui.HStack(spacing=6, height=24):
-                        ui.Label("Target triangles (optional):", width=160)
-                        ui.StringField(self._tris_model, placeholder="1000 - 1000000")
                     ui.Button("Convert & load",
                               clicked_fn=lambda: self._run(self._import_file()), height=28)
 
@@ -301,11 +297,9 @@ class RigydWindow(ui.Window):
         if not path or not os.path.isfile(path):
             self._set_status("Pick a valid 3D file first.")
             return
-        tris = self._tris_model.get_value_as_string().strip()
-        target = int(tris) if tris.isdigit() else None
         client = self._client()
         self._set_status(f"Uploading {os.path.basename(path)}...")
-        job = await self._call(client.create_from_file, path, target)
+        job = await self._call(client.create_from_file, path)
         await self._track_and_load(client, job, label=os.path.basename(path))
 
     async def _generate_images(self):

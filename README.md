@@ -24,7 +24,7 @@ asset and reference it straight onto your stage — no manual download/drag.
 | Flow | Input | Cost |
 |------|-------|------|
 | Text → SimReady | an object description + robotic task | Query API pricing |
-| 3D file → SimReady | `.glb/.gltf/.fbx/.obj/.stl/.ply/.usd*` (+ optional target triangle count) | Query API pricing |
+| 3D file → SimReady | `.glb/.gltf/.fbx/.obj/.stl/.ply/.usd*` | Query API pricing |
 | Image → SimReady | 1 or 4 images + object description + robotic task | Query API pricing |
 
 For text and images, enter the robotic task above the generation controls

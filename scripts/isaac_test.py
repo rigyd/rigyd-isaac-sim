@@ -51,7 +51,7 @@ def _resolve_usd(args) -> str:
         raise SystemExit("Set RIGYD_API_KEY or pass --usd.")
     client = RigydClient(base, key)
     job = (
-        client.create_from_file(args.file, args.tris)
+        client.create_from_file(args.file)
         if args.file else (
             client.generate_from_images(args.images, args.prompt, args.task)
             if args.images else client.generate_from_prompt(args.prompt, args.task)
@@ -92,7 +92,6 @@ def main() -> int:
     ap.add_argument("--task", help="robotic task; required with --prompt")
     ap.add_argument("--images", nargs="+", help="1 or 4 ordered images; requires --prompt and --task")
     ap.add_argument("--file", help="run the 3D-file pipeline first")
-    ap.add_argument("--tris", type=int, default=None)
     ap.add_argument("--save", help="write the composed stage to this path")
     ap.add_argument("--hold", action="store_true",
                     help="keep the app + livestream running after load (Ctrl-C to exit)")

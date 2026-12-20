@@ -216,9 +216,12 @@ class GenerationTests(unittest.TestCase):
     def test_file_conversion_still_loads_usd(self):
         path = Path(self.tmp.name) / "chair.glb"
         path.write_bytes(b"model")
-        job = self.client.create_from_file(str(path), 50000)
-        asyncio.run(self.window._track_and_load(self.client, job, "chair"))
+        self.window._file_model = types.SimpleNamespace(get_value_as_string=lambda: str(path))
+        asyncio.run(self.window._import_file())
         self.assertEqual(self.requests[0][1], "/api/conversions")
+        body = self.requests[0][3]
+        self.assertIn(b'name="file"; filename="chair.glb"', body)
+        self.assertEqual(body.count(b"Content-Disposition"), 1)  # the file and no other field
         self.assertNotIn("/api/compositions/composition-1", [r[1] for r in self.requests])
         self.load.assert_called_once()
 

@@ -11,7 +11,7 @@ Base: `https://api.rigyd.com/api`. Auth: `Authorization: Bearer rgyd_live_…` (
 
 | Flow | Call |
 |---|---|
-| Upload 3D file | `POST /conversions` (multipart; `.glb/.gltf/.fbx/.obj/.stl/.ply/.usd[a/c/z]`; optional `target_triangle_count` 1k–1M) |
+| Upload 3D file | `POST /conversions` (multipart; `.glb/.gltf/.fbx/.obj/.stl/.ply/.usd[a/c/z]`) |
 | Text → asset | `POST /conversions/generate` (prompt, 2 credits) |
 | Images → asset | `POST /conversions/generate` (1–4 images, 3 credits) |
 | Simulate | `POST /conversions/:id/simulate` (on a completed job, 0 credits) |
@@ -46,7 +46,7 @@ isaac-rigyd-ext/
 - **M0 — Scaffold:** `extension.toml`, empty `IExt`, "Hello Rigyd" window. Loads in Isaac Sim with no startup errors.
 - **M1 — Auth + API client:** key field (persisted), `GET /conversions/pricing` smoke test surfaced in the panel. Confirms auth + connectivity.
 - **M2 — Text → stage (vertical slice):** prompt input → `POST /conversions/generate` → poll w/ progress widget → load USD onto stage. **This is the proof-of-integration.**
-- **M3 — File upload + images:** add `POST /conversions` (file picker, optional `target_triangle_count`) and 1–4 image flow.
+- **M3 — File upload + images:** add `POST /conversions` (file picker) and 1–4 image flow.
 - **M4 — Simulate + polish:** `POST /conversions/:id/simulate` on completed jobs; job history list; error/credit-exhausted handling; activity/progress UX.
 - **M5 — Distribution:** finalize `extension.toml` (keywords, repo, non-`omni` name), tag repo `omniverse-kit-extension`, cut GitHub release → Community Registry listing (~24h crawler).
 

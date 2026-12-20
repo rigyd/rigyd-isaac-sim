@@ -20,7 +20,7 @@ already set, so it simulates as soon as you press **Play**.
 - **Images → SimReady** — describe the object and select one image or four
   views ordered front, right, back, left, then click **Generate & load**.
 - **3D file → SimReady** — browse to a `.glb/.gltf/.fbx/.obj/.stl/.ply/.usd*`
-  file (optionally set a target triangle count) and click **Convert & load**
+  file and click **Convert & load**
   (no robotic task needed).
 
 Generation prices depend on the asset and method; check current Rigyd pricing.

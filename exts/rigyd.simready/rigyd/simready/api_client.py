@@ -151,17 +151,11 @@ class RigydClient:
         """{user: {username, email, …}, subscription: {credits_remaining, …}}."""
         return self._request("GET", "/me").get("data", {})
 
-    def create_from_file(
-        self, file_path: str, target_triangle_count: Optional[int] = None
-    ) -> Dict[str, Any]:
+    def create_from_file(self, file_path: str) -> Dict[str, Any]:
         with open(file_path, "rb") as fh:
             data = fh.read()
-        fields: Dict[str, str] = {}
-        if target_triangle_count is not None:
-            fields["optimize"] = "true"
-            fields["target_triangle_count"] = str(int(target_triangle_count))
         files = [("file", os.path.basename(file_path), data, _mime_for(file_path))]
-        body, ctype = _encode_multipart(fields, files)
+        body, ctype = _encode_multipart({}, files)
         return self._request("POST", "/conversions", body=body, content_type=ctype).get("data", {})
 
     def generate_from_prompt(self, prompt: str, robot_task: str) -> Dict[str, Any]:

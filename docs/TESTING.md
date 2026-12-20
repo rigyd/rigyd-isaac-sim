@@ -10,7 +10,7 @@ Validates auth + the full job lifecycle + download + unzip. Spends credits
 ```bash
 export RIGYD_API_KEY=rgyd_live_xxx      # or put it in .env (gitignored)
 python3 scripts/smoke_test.py --prompt "a wooden dining chair"
-# python3 scripts/smoke_test.py --file model.glb --tris 50000
+# python3 scripts/smoke_test.py --file model.glb
 ```
 Pass = `OK — USD ready at: …/<name>.usd`, with a sibling `textures/` folder.
 
