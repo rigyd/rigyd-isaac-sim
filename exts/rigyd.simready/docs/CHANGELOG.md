@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0] - 2026-12-22
+- The "Target triangles" field is gone, because the Rigyd API no longer reduces
+  meshes. A 3D file is converted with the triangles it has.
+- Versions up to 1.1.1 keep working as long as that field is empty. With a
+  number in it, the API answers with an error, before anything is charged.
+
 ## [1.1.1] - 2026-12-11
 - Extension metadata: the repository link now points at
   github.com/rigyd/rigyd-isaac-sim. No behaviour change from 1.1.0.

@@ -55,6 +55,9 @@ exts/rigyd.simready/
 
 ## Status
 
+**v1.2.0** — the "Target triangles" field is gone: the Rigyd API no longer
+reduces meshes.
+
 **v1.1.1** — repository link in the extension metadata points at the rigyd
 org; same behaviour as v1.1.0.
 
